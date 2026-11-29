@@ -71,10 +71,9 @@ Random Forest performed best and Linear Regression worst, which shows that lapto
 
 **Limitations:** many listings are missing specs, sellers price differently, and listing prices are not always the final selling price.
 
-**Future work:** collect more complete data, add features such as release year and battery health, and try models such as XGBoost.
 
 ## Group members
 
-- Name 1 – Matric No.
-- Name 2 – Matric No.
-- Name 3 – Matric No.
+- Adashio Doonen Daniel – 24/0888
+- Odebode Adedotun Oluwapelumi – 24.1251.
+
