@@ -74,7 +74,14 @@ Random Forest performed best and Linear Regression worst, which shows that lapto
 
 ## Group members
 
-- Adashio Doonen Daniel – 24/0888
-- Odebode Adedotun Oluwapelumi – 24/1251
-- Okala Fortune Oluwadumebi -24/2509
+Adashio Doonen Daniel
+Akanbi Ayomide Shakirat
+Az-Abiazem Ozioma Andrew
+Nokshuwan David Wilmhurst
+Odebode Adedotun Oluwapelumi
+Okala Fortune Chukwudumebi
+Orisavbia Naomi Efuesoghena
+Taiwo-Alausa Olatomiwa Ameer
+Uba Nnaemeka Charles
+Udoh Elliot Joseph
 
