@@ -65,6 +65,27 @@ The data is messy. Many specs are missing, units are mixed (GB/TB, MHz/GHz), and
 2. Click **Runtime → Run all**.
 3. When asked, upload `EbayPcLaptopsAndNetbooksClean.csv`.
 
+## Run the React estimator
+
+The Yusd web interface sends laptop specifications to a local Python API, which trains a Random Forest model from the included CSV when it starts.
+
+1. Install the Python dependencies: `python -m pip install -r requirements-web.txt`.
+2. In one terminal at the repository root, start the API: `python app.py`.
+3. In another terminal, enter the `web` directory, install the UI dependencies with `npm install`, and start the frontend with `npm run dev`.
+4. Open the local URL printed by Vite (usually `http://localhost:5173`).
+
+The first startup takes a little while as the model is trained. Keep the API terminal running while you use the interface.
+
+## Deploy the frontend to Netlify
+
+The repository includes `netlify.toml`; Netlify builds the React site from `web` and publishes `web/dist`. The Python estimator API must be hosted separately because Netlify's server runtime is Node.js, while this model uses Python and scikit-learn.
+
+1. Deploy the repository's Python API and dataset to a Python web host. Configure `HOST=0.0.0.0` and use the host-provided `PORT`.
+2. Set `ALLOWED_ORIGINS` on the API to the exact Netlify site origin, for example `https://your-site.netlify.app`.
+3. In Netlify, set `VITE_API_BASE_URL` to the public base URL of that API, with no trailing slash, then deploy the site.
+
+The API trains its model from the CSV on startup, so the dataset must be included with the API deployment. Local development continues to use Vite's `/api` proxy and does not need these hosted environment variables.
+
 ## Conclusion
 
 Random Forest performed best and Linear Regression worst, which shows that laptop prices depend on specs in a non-linear way. The most important features were processor generation, brand, SSD size and RAM. Condition also matters: new, open-box and refurbished laptops sell for more than used ones.
