@@ -1,6 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-
-const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL || "").replace(/\/+$/, "");
+import { decodeModel, estimatePrice } from "./model.js";
 
 const initialForm = {
   brand: "dell",
@@ -100,47 +99,34 @@ function Field({ field, value, options, onChange }) {
 
 export default function App() {
   const [form, setForm] = useState(initialForm);
-  const [health, setHealth] = useState({ checking: true, ready: false, error: null, training_rows: 0 });
-  const [options, setOptions] = useState({});
+  const [modelState, setModelState] = useState({ loading: true, error: "", model: null });
   const [result, setResult] = useState(null);
   const [requestError, setRequestError] = useState("");
-  const [submitting, setSubmitting] = useState(false);
 
   useEffect(() => {
     let active = true;
-    let timer;
-    const check = async () => {
-      try {
-        const response = await fetch(`${API_BASE_URL}/api/health`);
-        const data = await response.json();
-        if (!active) return;
-        setHealth({ checking: false, ...data });
-        if (data.ready) {
-          const optionResponse = await fetch(`${API_BASE_URL}/api/options`);
-          const optionData = await optionResponse.json();
-          if (!optionResponse.ok) throw new Error(optionData.error || "Could not load laptop options.");
-          if (active) setOptions(optionData.options);
-        } else if (!data.error) {
-          timer = window.setTimeout(check, 1200);
-        }
-      } catch (error) {
-        if (!active) return;
-        setHealth({ checking: false, ready: false, error: error.message, training_rows: 0 });
-      }
-    };
-    check();
+    fetch(`${import.meta.env.BASE_URL}model.json`)
+      .then((response) => {
+        if (!response.ok) throw new Error("Could not load the price model.");
+        return response.json();
+      })
+      .then(decodeModel)
+      .then((model) => {
+        if (active) setModelState({ loading: false, error: "", model });
+      })
+      .catch((error) => {
+        if (active) setModelState({ loading: false, error: error.message, model: null });
+      });
     return () => {
       active = false;
-      window.clearTimeout(timer);
     };
   }, []);
 
   const readinessMessage = useMemo(() => {
-    if (health.checking) return "Connecting to estimator";
-    if (health.ready) return `Model ready · trained on ${health.training_rows.toLocaleString()} listings`;
-    if (health.error) return "Estimator unavailable";
-    return "Preparing the price model";
-  }, [health]);
+    if (modelState.loading) return "Loading price model";
+    if (modelState.model) return `Model ready · trained on ${modelState.model.training_rows.toLocaleString()} listings`;
+    return "Price model unavailable";
+  }, [modelState]);
 
   function updateField(key, value) {
     setForm((current) => ({ ...current, [key]: value }));
@@ -148,35 +134,18 @@ export default function App() {
     setRequestError("");
   }
 
-  async function estimate(event) {
+  function estimate(event) {
     event.preventDefault();
-    setSubmitting(true);
     setRequestError("");
     setResult(null);
-    const payload = {
-      ...form,
-      cpu_generation: form.cpu_generation || null,
-      cpu_speed_ghz: form.cpu_speed_ghz || null,
-      ram_gb: form.ram_gb || null,
-      ssd_gb: form.ssd_gb || null,
-      hdd_gb: form.hdd_gb || null,
-      screen_inch: form.screen_inch || null,
-      resolution_width: form.resolution_width || null,
-      num_features: form.num_features || null,
-    };
+    if (!modelState.model) return;
     try {
-      const response = await fetch(`${API_BASE_URL}/api/predict`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(payload),
+      setResult({
+        estimated_price: estimatePrice(modelState.model, form),
+        training_rows: modelState.model.training_rows,
       });
-      const data = await response.json();
-      if (!response.ok) throw new Error(data.error || "Price estimate failed.");
-      setResult(data);
     } catch (error) {
       setRequestError(error.message);
-    } finally {
-      setSubmitting(false);
     }
   }
 
@@ -193,7 +162,7 @@ export default function App() {
           <span className="brand-mark"><Icon name="laptop" size={19} /></span>
           <span>Yusd</span>
         </a>
-        <div className={`model-status ${health.ready ? "is-ready" : health.error ? "has-error" : ""}`}>
+        <div className={`model-status ${modelState.model ? "is-ready" : modelState.error ? "has-error" : ""}`}>
           <span className="status-dot" />
           {readinessMessage}
         </div>
@@ -225,7 +194,7 @@ export default function App() {
               <div className="group-heading"><span className="group-index">0{index + 1}</span><h3>{group.title}</h3></div>
               <div className="field-grid">
                 {group.fields.map((field) => (
-                  <Field key={field.key} field={field} value={form[field.key]} options={options} onChange={updateField} />
+                  <Field key={field.key} field={field} value={form[field.key]} options={modelState.model?.options || {}} onChange={updateField} />
                 ))}
               </div>
             </section>
@@ -255,9 +224,9 @@ export default function App() {
           </section>
 
           {requestError && <div className="error-message" role="alert">{requestError}</div>}
-          {health.error && <div className="error-message" role="alert">Could not reach the estimator API. Start it with <code>python app.py</code> locally, or configure <code>VITE_API_BASE_URL</code> for a hosted API.</div>}
-          <button className="estimate-button" type="submit" disabled={!health.ready || submitting}>
-            {submitting ? <><span className="button-spinner" /> Calculating estimate</> : <>Estimate my laptop <Icon name="arrow" size={18} /></>}
+          {modelState.error && <div className="error-message" role="alert">Could not load the built-in price model. {modelState.error}</div>}
+          <button className="estimate-button" type="submit" disabled={!modelState.model}>
+            Estimate my laptop <Icon name="arrow" size={18} />
           </button>
           <p className="fine-print">Free estimate · No account needed · Your specs stay on this device</p>
         </form>
@@ -280,7 +249,7 @@ export default function App() {
               <p>Fill in the details and we’ll find a data-backed estimate for your device.</p>
               <div className="result-divider" />
               <div className="result-detail"><span>Estimation method</span><strong>Random Forest ML</strong></div>
-              <div className="result-detail"><span>Training data</span><strong>{health.ready ? `${health.training_rows.toLocaleString()} listings` : "Preparing…"}</strong></div>
+              <div className="result-detail"><span>Training data</span><strong>{modelState.model ? `${modelState.model.training_rows.toLocaleString()} listings` : "Loading…"}</strong></div>
               <div className="result-note"><Icon name="spark" size={17} /><span>More detail means a more useful estimate. Unknown specs can be left blank.</span></div>
             </div>
           )}

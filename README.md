@@ -65,26 +65,15 @@ The data is messy. Many specs are missing, units are mixed (GB/TB, MHz/GHz), and
 2. Click **Runtime → Run all**.
 3. When asked, upload `EbayPcLaptopsAndNetbooksClean.csv`.
 
-## Run the React estimator
+## Run and deploy the React estimator
 
-The Yusd web interface sends laptop specifications to a local Python API, which trains a Random Forest model from the included CSV when it starts.
+The Yusd site is a static React build. Its Random Forest is exported as a compressed model file and runs directly in the browser, so the site does not call or require the Python API.
 
-1. Install the Python dependencies: `python -m pip install -r requirements-web.txt`.
-2. In one terminal at the repository root, start the API: `python app.py`.
-3. In another terminal, enter the `web` directory, install the UI dependencies with `npm install`, and start the frontend with `npm run dev`.
-4. Open the local URL printed by Vite (usually `http://localhost:5173`).
+1. In `web`, install the UI dependencies with `npm install`.
+2. Run `npm run dev` for local development or `npm run build` to create the deployable site in `web/dist`.
+3. Deploy `web/dist` to any static hosting provider. Netlify is configured to run the same `npm run build` command and publish `dist`; no API URL or server process is needed.
 
-The first startup takes a little while as the model is trained. Keep the API terminal running while you use the interface.
-
-## Deploy the frontend to Netlify
-
-The repository includes `netlify.toml`; Netlify builds the React site from `web` and publishes `web/dist`. The Python estimator API must be hosted separately because Netlify's server runtime is Node.js, while this model uses Python and scikit-learn.
-
-1. Deploy the repository's Python API and dataset to a Python web host. Configure `HOST=0.0.0.0` and use the host-provided `PORT`.
-2. Set `ALLOWED_ORIGINS` on the API to the exact Netlify site origin, for example `https://your-site.netlify.app`.
-3. In Netlify, set `VITE_API_BASE_URL` to the public base URL of that API, with no trailing slash, then deploy the site.
-
-The API trains its model from the CSV on startup, so the dataset must be included with the API deployment. Local development continues to use Vite's `/api` proxy and does not need these hosted environment variables.
+The checked-in `web/public/model.json` contains the trained model and laptop options. To retrain it after changing the dataset or model, install the Python dependencies with `python -m pip install -r requirements-web.txt` and run `python scripts/export_browser_model.py` from the repository root. This is a one-time model export; building and using the site do not require Python.
 
 ## Conclusion
 
